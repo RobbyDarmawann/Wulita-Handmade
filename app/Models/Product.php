@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Product extends Model
 {
     use HasFactory;
+    
     protected $guarded = ['id'];
 
     public function category()
@@ -24,6 +25,7 @@ class Product extends Model
     {
         return $this->hasMany(Review::class);
     }
+
     public function getStockAttribute($value)
     {
         if ($this->variants()->count() > 0) {
@@ -31,5 +33,15 @@ class Product extends Model
         }
         
         return $value;
+    }
+
+    public function getIsPromoAttribute()
+    {
+        return !is_null($this->discount_price) && $this->discount_price > 0;
+    }
+
+    public function getFinalPriceAttribute()
+    {
+        return $this->is_promo ? $this->discount_price : $this->price;
     }
 }

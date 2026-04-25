@@ -12,7 +12,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
-#[Fillable(['name', 'email', 'password', 'address', 'phone_number', 'role', 'points'])]
+#[Fillable(['name', 'email', 'password', 'address', 'phone_number', 'role', 'membership_tier', 'points'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -29,7 +29,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-
+            'membership_tier' => 'string',
+            'points' => 'integer',
             'address' => 'encrypted',
             'phone_number' => 'encrypted',
         ];
