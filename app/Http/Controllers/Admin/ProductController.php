@@ -12,32 +12,32 @@ use Illuminate\Support\Facades\Storage;
 
 class ProductController extends Controller
 {
-public function index(Request $request)
-{
-    $query = Product::with('category');
+    public function index(Request $request)
+    {
+        $query = Product::with('category');
 
-    if ($request->filled('search')) {
-        $query->where('name', 'like', '%' . $request->search . '%');
-    }
-
-    if ($request->filled('category')) {
-        $query->where('category_id', $request->category);
-    }
-
-    if ($request->filled('stock_status')) {
-        if ($request->stock_status === 'habis') {
-            $query->where('stock', '<=', 0);
-        } elseif ($request->stock_status === 'tersedia') {
-            $query->where('stock', '>', 0);
+        if ($request->filled('search')) {
+            $query->where('name', 'like', '%' . $request->search . '%');
         }
+
+        if ($request->filled('category')) {
+            $query->where('category_id', $request->category);
+        }
+
+        if ($request->filled('stock_status')) {
+            if ($request->stock_status === 'habis') {
+                $query->where('stock', '<=', 0);
+            } elseif ($request->stock_status === 'tersedia') {
+                $query->where('stock', '>', 0);
+            }
+        }
+
+        $products = $query->latest()->paginate(10)->withQueryString();
+        
+        $categories = Category::all();
+
+        return view('admin.products.index', compact('products', 'categories'));
     }
-
-    $products = $query->latest()->paginate(10)->withQueryString();
-    
-    $categories = Category::all();
-
-    return view('admin.products.index', compact('products', 'categories'));
-}
     
     public function create()
     {
@@ -51,6 +51,7 @@ public function index(Request $request)
             'name' => 'required|string|max:255|unique:products,name',
             'category_id' => 'required|exists:categories,id',
             'price' => 'required|numeric',
+            'discount_price' => 'nullable|numeric|lt:price', 
             'description' => 'required',
             'image' => 'nullable|image|max:50000',
             'variants' => 'nullable|array', 
@@ -67,18 +68,19 @@ public function index(Request $request)
             'slug' => Str::slug($request->name),
             'description' => $request->description,
             'price' => $request->price,
+            'discount_price' => $request->discount_price,
             'stock' => 0,
             'image' => $imagePath,
-            'is_promo' => $request->has('is_promo'),
         ]);
         
         $totalVariantStock = 0;
         $hasVariants = false;
 
-        // Ambil data variants dari request secara langsung
         if ($request->has('variants')) {
-            // PERBAIKAN: Gunakan $index untuk melacak posisi gambar
             foreach ($request->variants as $index => $variantData) {
+                // Cek apakah varian ini dihapus sebelum disave
+                if (isset($variantData['delete']) && $variantData['delete'] == '1') continue;
+
                 if (!empty($variantData['name'])) {
                     $hasVariants = true;
                     $stock = (int)($variantData['stock'] ?? 0);
@@ -86,7 +88,6 @@ public function index(Request $request)
 
                     $variantImagePath = null;
                     
-                    // PERBAIKAN: Cara benar mendeteksi file di dalam Array Laravel
                     if ($request->hasFile("variants.{$index}.image")) {
                         $variantImagePath = $request->file("variants.{$index}.image")->store('variants', 'public');
                     }
@@ -128,6 +129,7 @@ public function index(Request $request)
             'name' => 'required|string|max:255|unique:products,name,' . $product->id,
             'category_id' => 'required|exists:categories,id',
             'price' => 'required|numeric',
+            'discount_price' => 'nullable|numeric|lt:price', 
             'description' => 'required',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:50000',
             'variants' => 'nullable|array', 
@@ -139,7 +141,7 @@ public function index(Request $request)
             'slug' => Str::slug($request->name),
             'description' => $request->description,
             'price' => $request->price,
-            'is_promo' => $request->has('is_promo'),
+            'discount_price' => $request->discount_price,
         ]);
 
         if ($request->hasFile('image')) {
@@ -155,8 +157,22 @@ public function index(Request $request)
         $hasVariants = false;
 
         if ($request->has('variants')) {
-            // PERBAIKAN: Gunakan $index untuk melacak posisi gambar
             foreach ($request->variants as $index => $variantData) {
+                
+                // FITUR BARU: PROSES PENGHAPUSAN VARIAN
+                if (isset($variantData['delete']) && $variantData['delete'] == '1') {
+                    if (!empty($variantData['id'])) {
+                        $variantToDelete = $product->variants()->find($variantData['id']);
+                        if ($variantToDelete) {
+                            if ($variantToDelete->image) {
+                                Storage::disk('public')->delete($variantToDelete->image);
+                            }
+                            $variantToDelete->delete();
+                        }
+                    }
+                    continue; // Lanjut ke varian berikutnya, abaikan yang ini
+                }
+
                 if (empty($variantData['name'])) continue;
 
                 $hasVariants = true;
@@ -176,7 +192,6 @@ public function index(Request $request)
                     if ($variant) {
                         $variantImagePath = $variant->image;
                         
-                        // PERBAIKAN: Cara benar mendeteksi file di dalam Array Laravel (Update)
                         if ($request->hasFile("variants.{$index}.image")) {
                             if ($variantImagePath) Storage::disk('public')->delete($variantImagePath);
                             $variantImagePath = $request->file("variants.{$index}.image")->store('variants', 'public');
@@ -191,7 +206,6 @@ public function index(Request $request)
                     }
                 } 
                 else {
-                    // PERBAIKAN: Cara benar mendeteksi file di dalam Array Laravel (Varian Baru di halaman Edit)
                     if ($request->hasFile("variants.{$index}.image")) {
                         $variantImagePath = $request->file("variants.{$index}.image")->store('variants', 'public');
                     }

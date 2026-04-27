@@ -52,6 +52,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
     Route::post('/chat', [ChatController::class, 'store'])->name('chat.store');
+    Route::post('/chat/escalate', [\App\Http\Controllers\ChatController::class, 'escalate'])->name('chat.escalate');
 
     Route::get('/pesanan/{order}/ulasan', [ReviewController::class, 'create'])->name('reviews.create');
     Route::post('/pesanan/{order}/ulasan/{product}', [ReviewController::class, 'store'])->name('reviews.store');
@@ -61,6 +62,7 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/profil/edit', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/profil/ubah-password', [ProfileController::class, 'passwordEdit'])->name('profile.password.edit');
     Route::put('/profil/ubah-password', [ProfileController::class, 'passwordUpdate'])->name('profile.password.update');
+    Route::get('/profile/membership', [ProfileController::class, 'membership'])->name('profile.membership');
 });
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {

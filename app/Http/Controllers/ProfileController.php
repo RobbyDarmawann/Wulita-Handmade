@@ -32,6 +32,14 @@ class ProfileController extends Controller
         return redirect()->route('profile.index')->with('success', 'Profil berhasil diperbarui!');
     }
 
+    public function membership()
+    {
+        $user = auth()->user();
+        // Hitung total pesanan selesai
+        $completedOrders = $user->orders()->where('status', 'pesanan selesai')->count();
+        
+        return view('profile.membership', compact('user', 'completedOrders'));
+    }
     // Tampilkan Halaman Ganti Password
     public function passwordEdit()
     {

@@ -35,8 +35,10 @@ class KatalogController extends Controller
             $query->where('name', 'like', '%' . $request->cari . '%');
         }
 
-        // Ambil produk terbaru, beri pagination (12 produk per halaman)
-        $products = $query->latest()->paginate(12);
+        // TAHAP 3: Ambil produk terbaru, pastikan produk promo TAMPIL PERTAMA
+        $products = $query->orderByRaw('discount_price IS NOT NULL DESC')
+                          ->latest()
+                          ->paginate(12);
         
         // Ambil kategori untuk ditampilkan di sidebar filter katalog
         $categories = Category::withCount('products')->get();

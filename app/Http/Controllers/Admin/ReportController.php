@@ -15,16 +15,13 @@ class ReportController extends Controller
 {
     public function index(Request $request)
     {
-        // 1. Ambil filter dari request, pastikan di-cast ke (int) agar tidak error di Carbon
         $month = (int) $request->input('month', Carbon::now()->month);
         $year = (int) $request->input('year', Carbon::now()->year);
 
-        // 2. Query dasar: Pesanan selesai & difilter berdasarkan bulan dan tahun
         $completedOrders = Order::whereIn('status', ['pesanan selesai', 'selesai'])
             ->whereMonth('created_at', $month)
             ->whereYear('created_at', $year);
 
-        // 3. Laporan Pemasukan & Penjualan (Filtered)
         $totalIncome = (clone $completedOrders)->sum('total_price');
         $totalTransactions = (clone $completedOrders)->count();
         
@@ -34,7 +31,6 @@ class ReportController extends Controller
               ->whereYear('created_at', $year);
         })->sum('quantity');
 
-        // 4. Laporan Barang Paling Banyak Dibeli (Top 5) (Filtered)
         $topProducts = OrderItem::select('product_name', DB::raw('SUM(quantity) as total_sold'), DB::raw('SUM(price * quantity) as total_revenue'))
             ->whereHas('order', function($q) use ($month, $year) {
                 $q->whereIn('status', ['pesanan selesai', 'selesai'])
@@ -46,35 +42,41 @@ class ReportController extends Controller
             ->take(5)
             ->get();
 
-        // 5. Laporan Transaksi Terakhir (Filtered)
+        // ==========================================
+        // TAHAP 5: QUERY TOP 5 PELANGGAN SULTAN
+        // ==========================================
+        $topCustomers = Order::with('user')
+            ->select('user_id', DB::raw('SUM(total_price) as total_spent'), DB::raw('COUNT(id) as total_orders'))
+            ->whereIn('status', ['pesanan selesai', 'selesai'])
+            ->whereMonth('created_at', $month)
+            ->whereYear('created_at', $year)
+            ->whereNotNull('user_id')
+            ->groupBy('user_id')
+            ->orderByDesc('total_spent')
+            ->take(5)
+            ->get();
+
         $recentTransactions = (clone $completedOrders)
             ->with('items')
             ->latest()
             ->paginate(10);
 
-        // 6. Lempar semua data ke View, termasuk $month dan $year yang sedang aktif
+        // Jangan lupa tambahkan $topCustomers di compact
         return view('admin.reports.index', compact(
-            'totalIncome', 
-            'totalTransactions', 
-            'totalProductsSold', 
-            'topProducts', 
-            'recentTransactions', 
-            'month', 
-            'year'
+            'totalIncome', 'totalTransactions', 'totalProductsSold', 
+            'topProducts', 'topCustomers', 'recentTransactions', 
+            'month', 'year'
         ));
     }
 
     public function exportExcel(Request $request)
     {
-        // 1. Tangkap filter bulan dan tahun saat tombol export ditekan
         $month = (int) $request->input('month', Carbon::now()->month);
         $year = (int) $request->input('year', Carbon::now()->year);
         
-        // 2. Buat nama file dinamis sesuai periode (Misal: Laporan_Penjualan_Wulita_April_2026.xlsx)
         $namaBulan = Carbon::create()->month($month)->translatedFormat('F');
         $filename = "Laporan_Penjualan_Wulita_{$namaBulan}_{$year}.xlsx";
 
-        // 3. Download Excel dengan mengirim parameter bulan dan tahun ke class Export
         return Excel::download(new SalesReportExport($month, $year), $filename);
     }
 }

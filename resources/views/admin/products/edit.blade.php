@@ -39,10 +39,16 @@
                     </h3>
                     <p class="text-sm text-gray-500 mb-6 pl-10">Kosongkan kolom 'Harga Opsional' jika harganya sama dengan harga utama produk.</p>
                     
-                    <div id="variant-container" class="space-y-4">
+                    <div id="variant-container" class="space-y-6">
                         @foreach($product->variants as $index => $variant)
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 bg-amber-50/50 p-4 rounded-2xl border border-amber-100 items-center">
+                            <div class="variant-item grid grid-cols-1 md:grid-cols-4 gap-4 bg-amber-50/50 p-4 rounded-2xl border border-amber-100 items-center relative transition-all">
+                                
+                                <button type="button" onclick="removeExistingVariant(this)" class="absolute -top-3 -right-3 w-8 h-8 bg-white border border-red-200 text-red-500 rounded-full flex items-center justify-center hover:bg-red-500 hover:text-white hover:border-red-500 transition-colors shadow-sm z-10" title="Hapus Varian">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+
                                 <input type="hidden" name="variants[{{ $index }}][id]" value="{{ $variant->id }}">
+                                <input type="hidden" name="variants[{{ $index }}][delete]" class="delete-flag" value="0">
                                 
                                 <input type="text" name="variants[{{ $index }}][name]" value="{{ $variant->name }}" placeholder="Nama Varian" class="px-4 py-2 rounded-xl border-gray-200" required>
                                 
@@ -62,7 +68,7 @@
                         @endforeach
                     </div>
                     
-                    <button type="button" onclick="addVariant()" class="mt-4 text-amber-700 font-bold text-sm flex items-center gap-2 hover:text-amber-900 transition-colors">
+                    <button type="button" onclick="addVariant()" class="mt-6 text-amber-700 font-bold text-sm flex items-center gap-2 hover:text-amber-900 transition-colors">
                         + Tambah Varian Baru
                     </button>
                 </div>
@@ -101,17 +107,19 @@
                         <input type="number" name="price" value="{{ old('price', $product->price) }}" required 
                                class="w-full px-5 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-amber-500 font-bold text-xl text-amber-900">
                     </div>
+                    
+                    <div class="mb-6 p-4 bg-red-50 rounded-2xl border border-red-100">
+                        <label class="block text-sm font-bold text-red-900 mb-2">Harga Diskon / Promo (Opsional)</label>
+                        <input type="number" name="discount_price" value="{{ old('discount_price', $product->discount_price) }}" placeholder="Kosongkan jika tak ada promo" 
+                               class="w-full px-5 py-3 bg-white border-none rounded-xl focus:ring-2 focus:ring-red-500 font-bold text-lg text-red-600 shadow-sm">
+                        <p class="text-[10px] text-red-700 mt-2">*Otomatis tampil sebagai barang promo jika diisi lebih murah dari Harga Utama.</p>
+                    </div>
 
                     <div class="mb-6">
                         <label class="block text-sm font-bold text-gray-700 mb-2">Stok Total (Otomatis)</label>
                         <input type="number" name="stock" id="total-stock" value="{{ old('stock', $product->stock) }}" readonly 
                                class="w-full px-5 py-3 bg-gray-200 border border-gray-300 rounded-2xl focus:outline-none text-gray-500 font-bold cursor-not-allowed">
                         <p class="text-[10px] text-gray-400 mt-1">*Dihitung otomatis berdasarkan varian.</p>
-                    </div>
-
-                    <div class="flex items-center gap-3 p-4 bg-amber-50 rounded-2xl border border-amber-100">
-                        <input type="checkbox" name="is_promo" id="is_promo" value="1" {{ $product->is_promo ? 'checked' : '' }} class="w-5 h-5 text-amber-600 rounded focus:ring-amber-500">
-                        <label for="is_promo" class="text-sm font-bold text-amber-900">Tampilkan di Promo Utama</label>
                     </div>
                 </div>
 
@@ -132,10 +140,28 @@
             const stockInputs = document.querySelectorAll('.variant-stock');
             
             stockInputs.forEach(function(input) {
-                total += parseInt(input.value) || 0; 
+                // Jangan hitung stok dari varian yang sudah ditandai untuk dihapus
+                if (input.closest('.variant-item').style.display !== 'none') {
+                    total += parseInt(input.value) || 0; 
+                }
             });
             
             document.getElementById('total-stock').value = total;
+        }
+
+        // FITUR BARU: Hapus varian yang sudah ada di DB
+        function removeExistingVariant(btn) {
+            if(confirm('Yakin ingin menghapus varian ini?')) {
+                const item = btn.closest('.variant-item');
+                item.style.display = 'none'; // Sembunyikan dari UI
+                item.querySelector('.delete-flag').value = '1'; // Tandai untuk dihapus di controller
+                
+                // Hilangkan kewajiban isi form agar bisa disubmit
+                const inputs = item.querySelectorAll('input[required]');
+                inputs.forEach(input => input.removeAttribute('required'));
+
+                calculateTotalStock(); // Hitung ulang stok
+            }
         }
 
         function addVariant() {
@@ -143,7 +169,12 @@
             const uniqueId = Date.now(); 
 
             const html = `
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-2xl border border-gray-100 items-center mt-4 animate-fadeIn">
+                <div class="variant-item grid grid-cols-1 md:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-2xl border border-gray-200 items-center mt-4 animate-fadeIn relative">
+                    
+                    <button type="button" onclick="this.closest('.variant-item').remove(); calculateTotalStock();" class="absolute -top-3 -right-3 w-8 h-8 bg-white border border-red-200 text-red-500 rounded-full flex items-center justify-center hover:bg-red-500 hover:text-white hover:border-red-500 transition-colors shadow-sm z-10" title="Hapus Varian">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+
                     <input type="text" name="variants[${uniqueId}][name]" placeholder="Varian Baru" class="px-4 py-2 rounded-xl border-gray-200" required>
                     
                     <input type="number" name="variants[${uniqueId}][price]" placeholder="Harga Opsional" class="px-4 py-2 rounded-xl border-gray-200">

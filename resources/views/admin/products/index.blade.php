@@ -111,7 +111,13 @@
                                 </td>
 
                                 <td class="py-4 px-6">
-                                    <p class="font-bold text-amber-900">Rp {{ number_format($product->price, 0, ',', '.') }}</p>
+                                    @if($product->is_promo)
+                                        <p class="text-xs text-gray-400 line-through decoration-red-500 font-semibold mb-0.5">Rp {{ number_format($product->price, 0, ',', '.') }}</p>
+                                        <p class="font-black text-red-600">Rp {{ number_format($product->discount_price, 0, ',', '.') }}</p>
+                                    @else
+                                        <p class="font-bold text-amber-900">Rp {{ number_format($product->price, 0, ',', '.') }}</p>
+                                    @endif
+                                    
                                     <p class="text-xs {{ $product->stock <= 0 ? 'text-red-500 font-bold' : 'text-gray-500' }} mt-1">
                                         Stok: <span class="font-bold {{ $product->stock <= 0 ? 'text-red-600' : 'text-gray-700' }}">{{ $product->stock }}</span>
                                     </p>

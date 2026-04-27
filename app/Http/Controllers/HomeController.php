@@ -12,12 +12,22 @@ class HomeController extends Controller
     public function index(Request $request) 
     {
         $categories = Category::all();
-        $promoProducts = Product::with('variants')->where('is_promo', true)->latest()->take(4)->get();
-        $query = Product::with('variants', 'category')->latest();
+        
+        // TAHAP 3: Ambil produk promo berdasarkan kolom 'discount_price'
+        $promoProducts = Product::with('variants')
+                                ->whereNotNull('discount_price')
+                                ->where('discount_price', '>', 0)
+                                ->latest()
+                                ->take(4)
+                                ->get();
+                                
+        $query = Product::with('variants', 'category');
 
         if ($request->filled('cari')) {
-            $query->where('name', 'like', '%' . $request->cari . '%')
+            $query->where(function($q) use ($request) {
+                $q->where('name', 'like', '%' . $request->cari . '%')
                   ->orWhere('description', 'like', '%' . $request->cari . '%');
+            });
         }
 
         if ($request->filled('kategori')) {
@@ -27,9 +37,11 @@ class HomeController extends Controller
         }
 
         if ($request->filled('promo')) {
-            $query->where('is_promo', true);
+            $query->whereNotNull('discount_price')->where('discount_price', '>', 0);
         }
-        $latestProducts = $query->get();
+        
+        // TAHAP 3: Urutkan Barang Promo di urutan PALING ATAS
+        $latestProducts = $query->orderByRaw('discount_price IS NOT NULL DESC')->latest()->get();
 
         return view('welcome', compact('categories', 'promoProducts', 'latestProducts'));
     }

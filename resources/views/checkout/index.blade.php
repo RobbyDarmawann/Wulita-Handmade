@@ -17,20 +17,24 @@
             deliveryOption: 'diantar', 
             subtotal: {{ $subtotal }},
             ongkir: 15000,
+            diskonMember: {{ $membershipDiscount ?? 0 }},
             
             // Variabel untuk Form (Diambil dari akun user yang sedang login jika ada)
             inputNama: '{{ auth()->user()->name }}',
-            inputPhone: '{{ auth()->user()->phone ?? '' }}',
+            inputPhone: '{{ auth()->user()->phone_number ?? '' }}',
             inputAddress: '{{ auth()->user()->address ?? '' }}',
             
             // Fungsi Tombol Isi Otomatis
             isiOtomatis() {
                 this.inputNama = '{{ auth()->user()->name }}';
-                this.inputPhone = '{{ auth()->user()->phone_number?? '' }}';
+                this.inputPhone = '{{ auth()->user()->phone_number ?? '' }}';
                 this.inputAddress = '{{ auth()->user()->address ?? '' }}';
             },
 
-            get total() { return this.deliveryOption === 'diantar' ? this.subtotal + this.ongkir : this.subtotal; }
+            get total() { 
+                let totalSementara = this.deliveryOption === 'diantar' ? this.subtotal + this.ongkir : this.subtotal; 
+                return totalSementara - this.diskonMember;
+            }
          }">
          
         <h1 class="text-3xl font-black text-gray-900 mb-8">Pengiriman & Pembayaran</h1>
@@ -124,6 +128,17 @@
                             <span>Subtotal Produk</span>
                             <span class="font-bold">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
                         </div>
+
+                        @if(isset($discountPercentage) && $discountPercentage > 0)
+                        <div class="flex justify-between items-center text-amber-700 font-bold bg-amber-100/60 p-2.5 rounded-xl -mx-2.5">
+                            <span class="flex items-center gap-1.5 text-xs uppercase tracking-wider">
+                                <svg class="w-4 h-4 text-amber-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a1 1 0 01.832.545l2.455 4.975 5.49.798a1 1 0 01.554 1.706l-3.974 3.874.938 5.467a1 1 0 01-1.45 1.054L10 17.785l-4.912 2.583a1 1 0 01-1.45-1.054l.938-5.467-3.974-3.874a1 1 0 01.554-1.706l5.49-.798 2.455-4.975A1 1 0 0110 2z" clip-rule="evenodd"/></svg>
+                                Diskon {{ auth()->user()->membership_tier == 'gold' ? 'Gold' : 'Silver' }} ({{ $discountPercentage }}%)
+                            </span>
+                            <span class="text-green-600">-Rp {{ number_format($membershipDiscount, 0, ',', '.') }}</span>
+                        </div>
+                        @endif
+
                         <div class="flex justify-between text-amber-800" x-show="deliveryOption === 'diantar'">
                             <span>Ongkos Kirim</span>
                             <span class="font-bold">Rp 15.000</span>
